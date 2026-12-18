@@ -1,0 +1,12 @@
+*.zip
+*.crx
+*.pem
+.env*
+__pycache__/
+.venv/
+node_modules/
+store/
+HANDOFF.md
+*.log
+.DS_Store
+dist/

@@ -1,0 +1,22 @@
+name: Playback or UI problem
+description: Report a missed spike, unwanted reduction, warning or interface issue.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: EarGuard version, browser version and operating system
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce the problem?
+      description: Include media type, volume limit and approximate timing. Omit private URLs and viewing history.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true

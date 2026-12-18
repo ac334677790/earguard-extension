@@ -1,0 +1,101 @@
+{
+  "description": {
+    "message": "Soften sudden volume spikes in web audio and video. Get advance warnings on supported WebM streams."
+  },
+  "cap": {
+    "message": "Volume limit"
+  },
+  "softer": {
+    "message": "← Quieter"
+  },
+  "noCap": {
+    "message": "No limit →"
+  },
+  "preview": {
+    "message": "🔔 Preview chime"
+  },
+  "hint": {
+    "message": "Turn down your speakers before previewing."
+  },
+  "detail": {
+    "message": "Sudden spikes are reduced automatically. Some WebM streams also support a countdown."
+  },
+  "line": {
+    "message": "Orange line = limit"
+  },
+  "history": {
+    "message": "Spike history"
+  },
+  "clear": {
+    "message": "Clear"
+  },
+  "record": {
+    "message": "Keep history on this device"
+  },
+  "historyNote": {
+    "message": "Up to 200 events with site, time, level changes and supported YouTube IDs. Turning this off clears history."
+  },
+  "legacy": {
+    "message": "Older entries exist. Choose Clear to remove them too."
+  },
+  "toggle": {
+    "message": "Enable EarGuard"
+  },
+  "unlimited": {
+    "message": "No limit"
+  },
+  "noHistory": {
+    "message": "Off"
+  },
+  "none": {
+    "message": "No spikes yet"
+  },
+  "today": {
+    "message": "Today"
+  },
+  "total": {
+    "message": "Total"
+  },
+  "reduced": {
+    "message": "Down to"
+  },
+  "rise": {
+    "message": "Spike"
+  },
+  "over": {
+    "message": "Above limit"
+  },
+  "media": {
+    "message": "Media"
+  },
+  "jump": {
+    "message": "Replay this moment"
+  },
+  "failed": {
+    "message": "Could not save. Reopen the popup."
+  },
+  "idle": {
+    "message": "No active media"
+  },
+  "off": {
+    "message": "Disabled"
+  },
+  "active": {
+    "message": "Active"
+  },
+  "count": {
+    "message": "Spikes on this page"
+  },
+  "paused": {
+    "message": "Paused"
+  },
+  "now": {
+    "message": "Now"
+  },
+  "protect": {
+    "message": "Reducing volume"
+  },
+  "soon": {
+    "message": "Loud sound in"
+  }
+}

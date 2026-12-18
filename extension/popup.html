@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>EarGuard</title>
+<style>
+  :root{
+    --bg:#13151c; --card:#1b1e28; --line:#2a2e3b; --text:#e9ebf2; --muted:#aeb5c9;
+    --accent:#ffb84d; --ok:#4fd1a5; --warn:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;width:320px;background:var(--bg);color:var(--text);
+    font:13px/1.45 system-ui,-apple-system,"Microsoft JhengHei","PingFang TC",sans-serif}
+  header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
+  header img{width:28px;height:28px}
+  header h1{font-size:15px;margin:0;flex:1}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 12px 10px;padding:14px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .title{font-weight:600}
+  .sub{color:var(--muted);font-size:12px}
+  .status{font-size:12px;color:var(--muted)}
+  .status b{color:var(--ok)}
+  /* 主設定 */
+  .big{display:flex;align-items:baseline;justify-content:space-between;margin-top:10px}
+  .big .title{font-size:14px}
+  .big output{font-size:28px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0 0}
+  .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .play{display:block;width:100%;margin-top:12px;padding:8px 0;border-radius:9px;border:1px solid var(--accent);
+    background:rgba(255,184,77,.12);color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
+  .play:hover{background:rgba(255,184,77,.22)}
+  .play.on{background:var(--accent);color:#1a1300}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.55}
+  /* 音量條 */
+  .meter{margin-top:12px}
+  .meter .lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .bar{position:relative;height:8px;border-radius:5px;background:#0d0f14;overflow:hidden;margin-top:3px}
+  .bar i{position:absolute;inset:0 auto 0 0;width:0;border-radius:5px;
+    background:linear-gradient(90deg,var(--ok),#e4d65a 75%,var(--warn));transition:width .12s linear}
+  .bar .mark{position:absolute;top:0;bottom:0;width:2px;background:var(--accent)}
+  /* switch */
+  .sw{position:relative;width:38px;height:22px;flex:none}
+  .sw input{opacity:0;width:0;height:0}
+  .sw span{position:absolute;inset:0;background:#3a3f50;border-radius:22px;cursor:pointer;transition:.15s}
+  .sw span:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+  .sw input:checked + span{background:var(--accent)}
+  .sw input:checked + span:before{transform:translateX(16px)}
+  .sw input:focus-visible + span{outline:2px solid white;outline-offset:3px}
+  input{accent-color:var(--accent)}
+  .off{opacity:.45;pointer-events:none}
+  /* log */
+  .log{list-style:none;margin:8px 0 0;padding:0;max-height:170px;overflow-y:auto}
+  .log:empty{display:none}
+  .log li{display:flex;gap:8px;align-items:flex-start;padding:7px 6px;border-top:1px solid var(--line);border-radius:6px}
+  .log li.link{cursor:pointer}
+  .log li.link:hover{background:#232735}
+  .log .db{flex:none;min-width:58px;text-align:center;background:#0d0f14;border-radius:6px;padding:3px 4px;font-size:11px;color:var(--muted)}
+  .log .db b{display:block;color:var(--warn);font-size:13px}
+  .log .info{min-width:0;flex:1}
+  .log .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .log .meta{font-size:11px;color:var(--muted)}
+  footer{padding:2px 16px 14px;color:var(--muted);font-size:11px}
+  button.small{white-space:nowrap;flex:none;background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:4px 10px;cursor:pointer;font:inherit}
+  button.small:hover{color:var(--text);border-color:#454b5e}
+</style>
+</head>
+<body>
+<header>
+  <img src="icons/icon48.png" alt="">
+  <h1>EarGuard</h1>
+  <label class="sw" title="總開關"><input type="checkbox" id="enabled" aria-label="總開關"><span></span></label>
+</header>
+
+<div class="card" id="main">
+  <div class="status" id="status">讀取中…</div>
+  <div class="big">
+    <span class="title" data-text="cap">最大音量</span>
+    <output id="capVal">50</output>
+  </div>
+  <input type="range" id="cap" aria-label="最大音量" min="15" max="70" step="5">
+  <div class="ends"><span data-text="softer">← 小聲</span><span data-text="noCap">不限制 →</span></div>
+  <button class="play" id="play" data-text="preview">🔔 試聽鈴聲</button>
+  <div class="hint"><b data-text="hint">鈴聲僅供試聽，請先調低系統音量。</b><br><span data-text="detail">自動壓低突增音量。部分 WebM 串流可提前倒數。</span></div>
+  <div class="meter">
+    <div class="lbl"><span id="nowVal">現在：—</span></div>
+    <div class="bar"><i id="nowBar"></i><div class="mark" id="capMark"></div></div>
+    <div class="ends" style="margin-top:3px"><span>0</span><span data-text="line">橘線＝最大音量</span><span>100</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><div class="title" data-text="history">攔截紀錄</div><div class="sub" id="logSum" data-text="none">還沒有攔截過</div></div>
+    <button class="small" id="logClear" hidden data-text="clear">清除</button>
+  </div>
+  <label><input type="checkbox" id="history"> <span data-text="record">在此裝置記錄攔截</span></label>
+  <div class="hint" data-text="historyNote">最多保留 200 筆，含網域、時間、降幅與支援的 YouTube 影片 ID。關閉紀錄會清空資料。</div>
+  <div class="hint" id="legacy" hidden data-text="legacy">有舊版紀錄，按「清除」可一併刪除。</div>
+  <ul class="log" id="log"></ul>
+</div>
+
+<footer><span id="ver">v0.33</span> · 土撥鼠科技</footer>
+<script src="popup.js"></script>
+</body>
+</html>

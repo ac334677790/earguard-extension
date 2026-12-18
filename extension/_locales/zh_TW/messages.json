@@ -1,0 +1,101 @@
+{
+  "description": {
+    "message": "自動降低網頁影音突然變大的音量。部分 WebM 串流可提前倒數。"
+  },
+  "cap": {
+    "message": "最大音量"
+  },
+  "softer": {
+    "message": "← 小聲"
+  },
+  "noCap": {
+    "message": "不限制 →"
+  },
+  "preview": {
+    "message": "🔔 試聽鈴聲"
+  },
+  "hint": {
+    "message": "鈴聲僅供試聽，請先調低系統音量。"
+  },
+  "detail": {
+    "message": "自動壓低突增音量。部分 WebM 串流可提前倒數。"
+  },
+  "line": {
+    "message": "橘線＝最大音量"
+  },
+  "history": {
+    "message": "攔截紀錄"
+  },
+  "clear": {
+    "message": "清除"
+  },
+  "record": {
+    "message": "在此裝置記錄攔截"
+  },
+  "historyNote": {
+    "message": "最多保留 200 筆，含網域、時間、降幅與支援的 YouTube 影片 ID。關閉紀錄會清空資料。"
+  },
+  "legacy": {
+    "message": "有舊版紀錄，按「清除」可一併刪除。"
+  },
+  "toggle": {
+    "message": "總開關"
+  },
+  "unlimited": {
+    "message": "不限制"
+  },
+  "noHistory": {
+    "message": "未記錄"
+  },
+  "none": {
+    "message": "還沒有攔截過"
+  },
+  "today": {
+    "message": "今天"
+  },
+  "total": {
+    "message": "共"
+  },
+  "reduced": {
+    "message": "壓到"
+  },
+  "rise": {
+    "message": "突然大"
+  },
+  "over": {
+    "message": "超過最大音量"
+  },
+  "media": {
+    "message": "影音"
+  },
+  "jump": {
+    "message": "點一下回到這段影片"
+  },
+  "failed": {
+    "message": "儲存失敗，請重新開啟面板"
+  },
+  "idle": {
+    "message": "沒有播放中的影片"
+  },
+  "off": {
+    "message": "已關閉"
+  },
+  "active": {
+    "message": "已啟用"
+  },
+  "count": {
+    "message": "此頁攔截次數"
+  },
+  "paused": {
+    "message": "影片已暫停"
+  },
+  "now": {
+    "message": "現在"
+  },
+  "protect": {
+    "message": "保護中"
+  },
+  "soon": {
+    "message": "即將大聲"
+  }
+}
