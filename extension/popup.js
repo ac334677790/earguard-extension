@@ -1,4 +1,4 @@
-const DEFAULTS = { enabled: true, ceiling: -10 };
+const DEFAULTS = { enabled: true, ceiling: 0 };
 
 const $ = (id) => document.getElementById(id);
 const t = key => chrome.i18n.getMessage(key);
@@ -18,6 +18,8 @@ const dbToNum = (d) => Math.round(Math.pow(2, d / 10) * 100);
 const dbToStep = (d) => Math.min(UNLIMITED, Math.max(15, Math.round(dbToNum(d) / 5) * 5));
 
 function showCap(p) {
+  $('play').disabled = !S.enabled || p >= UNLIMITED;
+  $('capMark').hidden = p >= UNLIMITED;
   $('capVal').textContent = p >= UNLIMITED ? t('unlimited') : String(p);
   $('capMark').style.left = (p >= UNLIMITED ? 100 : p) + '%';
 }
@@ -25,7 +27,7 @@ function showCap(p) {
 function render() {
   $('enabled').checked = S.enabled;
   $('main').classList.toggle('off', !S.enabled);
-  $('cap').disabled = $('play').disabled = !S.enabled;
+  $('cap').disabled = !S.enabled;
   const p = dbToStep(S.ceiling);
   $('cap').value = p;
   showCap(p);
@@ -104,12 +106,13 @@ function makeDing(sr) {
 }
 
 async function preview(p) {
+  if (!S.enabled || p >= UNLIMITED) return;
   if (!actx) actx = new AudioContext();
   if (actx.state !== 'running') { try { await actx.resume(); } catch (e) { /* ignore */ } }
   if (playing) { try { playing.stop(); } catch (e) { /* ignore */ } }
   const sr = actx.sampleRate;
   if (!clip) clip = makeDing(sr);
-  const g = Math.min(0.95, Math.pow(10, (numToDb(p) - clip.level) / 20)); // 「不限制」就叮到最大
+  const g = Math.min(0.95, Math.pow(10, (numToDb(p) - clip.level) / 20));
   const buf = actx.createBuffer(2, clip.n, sr);
   for (let c = 0; c < 2; c++) {
     const src = clip.ch[c], dst = buf.getChannelData(c);

@@ -28,7 +28,8 @@
   .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
   .play{display:block;width:100%;margin-top:12px;padding:8px 0;border-radius:9px;border:1px solid var(--accent);
     background:rgba(255,184,77,.12);color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
-  .play:hover{background:rgba(255,184,77,.22)}
+  .play:disabled{opacity:.55;cursor:default}
+  .play:enabled:hover{background:rgba(255,184,77,.22)}
   .play.on{background:var(--accent);color:#1a1300}
   .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.55}
   /* 音量條 */
@@ -75,12 +76,12 @@
   <div class="status" id="status">讀取中…</div>
   <div class="big">
     <span class="title" data-text="cap">最大音量</span>
-    <output id="capVal">50</output>
+    <output id="capVal">不限制</output>
   </div>
   <input type="range" id="cap" aria-label="最大音量" min="15" max="70" step="5">
   <div class="ends"><span data-text="softer">← 小聲</span><span data-text="noCap">不限制 →</span></div>
-  <button class="play" id="play" data-text="preview">🔔 試聽鈴聲</button>
-  <div class="hint"><b data-text="hint">鈴聲僅供試聽，請先調低系統音量。</b><br><span data-text="detail">自動壓低突增音量。部分 WebM 串流可提前倒數。</span></div>
+  <button class="play" id="play" disabled data-text="preview">🔔 試聽鈴聲</button>
+  <div class="hint"><b data-text="hint">選擇上限後可試聽，請先調低系統音量。</b><br><span data-text="detail">一般開場維持原音，過響的第一聲和突增音量會壓低。部分 WebM 串流可提前倒數。</span></div>
   <div class="meter">
     <div class="lbl"><span id="nowVal">現在：—</span></div>
     <div class="bar"><i id="nowBar"></i><div class="mark" id="capMark"></div></div>
@@ -99,7 +100,7 @@
   <ul class="log" id="log"></ul>
 </div>
 
-<footer><span id="ver">v0.33</span> · 土撥鼠科技</footer>
+<footer><span id="ver">v0.36</span> · 土撥鼠科技</footer>
 <script src="popup.js"></script>
 </body>
 </html>

@@ -14,6 +14,13 @@ const DB2LIN = (d) => Math.exp(d * 0.1151292546497023);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const BLOCK = 128;
 const PEAK_CEIL = -1; // 最終輸出峰值上限 dBFS（避免破音）
+// 第一聲要同時有很高的原始能量和加權響度才介入，避免單一尖峰或齒音觸發。
+const OPEN_TRIGGER = -8.5;
+const OPEN_WINDOW = 0.12;
+const EARLY_BURST_DB = -11; // 暫估基準只用來擋明顯強音
+const OPEN_DB = -16;
+const OPEN_HOLD = 0.6;
+const OPEN_RELEASE = 4; // dB / 秒
 
 function kWeighting(fs) {
   // ITU-R BS.1770 K 加權（libebur128 通用取樣率公式）
@@ -48,7 +55,7 @@ class EarGuardProcessor extends AudioWorkletProcessor {
 
     this.S = {
       on: true, autoLevel: false, target: -20, maxBoost: 6,
-      protect: true, ceiling: -4, allow: 4, mode: 'duck', lookahead: 120,
+      protect: true, ceiling: 0, allow: 4, mode: 'duck', lookahead: 120,
     };
     this.L = Math.round(0.12 * sr); this.Lold = this.L; this.lx = 1; // 前瞻（取樣數）與切換用交叉淡化
     this.mix = 1;           // 1 = 處理後，0 = 直通（停用）
@@ -65,7 +72,16 @@ class EarGuardProcessor extends AudioWorkletProcessor {
     this.hist = new Float32Array(300); this.histN = 0; this.histI = 0; // 每 0.1 秒一筆，共 30 秒
     this.burstHist = new Float32Array(300);
     this.binMax = -120; this.normBurst = null;
-    this.normDb = null; this.tick = 0; this.slow = 0; this.sinceNorm = 0;
+    this.normDb = null; this.startDb = null; this.tick = 0; this.sinceNorm = 0;
+    this.openSeconds = 0;
+    this.openHot = false;
+    this.rawBurstP = 0;
+    // 另看最近 2.4 秒，讓小聲開場後的旁白能建立自己的基準。
+    this.recent = new Float32Array(24).fill(-120);
+    this.recentBurst = new Float32Array(24);
+    this.recentI = 0;
+    this.sorted = new Float32Array(this.hist.length);
+    this.fadeFrom = null;
     this.inLoud = false; this.loudQuiet = 0; // 是否在一段「比平常大」的聲音裡
     this.inMeterP = 1e-9; this.outMeterP = 1e-9;
 
@@ -94,9 +110,13 @@ class EarGuardProcessor extends AudioWorkletProcessor {
     for (const channel of this.kz) for (const z of channel) z.fill(0);
     this.ring.fill(0);
     this.burstP = this.fP = this.mP = this.sP = 1e-6;
-    this.histN = this.histI = this.tick = this.slow = this.sinceNorm = 0;
+    this.histN = this.histI = this.tick = this.sinceNorm = 0;
+    this.recent.fill(-120); this.recentI = 0; this.fadeFrom = null;
     this.binMax = -120; this.normBurst = null;
-    this.normDb = null;
+    this.normDb = this.startDb = null;
+    this.openSeconds = 0;
+    this.openHot = false;
+    this.rawBurstP = 0;
     this.inLoud = this.inSpike = false;
     this.loudQuiet = this.quietSince = this.cur = this.duckDb = 0;
     this.ev = null;
@@ -108,6 +128,71 @@ class EarGuardProcessor extends AudioWorkletProcessor {
     if (L !== this.L) { this.Lold = this.L; this.L = L; this.lx = 0; } // 平滑切換，不會爆一聲
     if (!this.S.autoLevel) { this.autoDb = 0; this.compDb = 0; }
     if (!this.S.protect) this.duckDb = 0;
+  }
+
+  // 每 100 ms 檢查一次。只用持續高於原基準的有效聲音，容許語句停頓。
+  learnTransition(level, peak, limit) {
+    this.recent[this.recentI] = level;
+    this.recentBurst[this.recentI] = peak;
+    this.recentI = (this.recentI + 1) % this.recent.length;
+    if (level <= limit) return false;
+
+    // 旁白有停頓，連續超出門檻的樣本不一定夠多。另看短音比該格響度突出的次數。
+    let n = 0, raised = 0, accents = 0, raisedAccents = 0;
+    for (let i = 0; i < this.recent.length; i++) {
+      const db = this.recent[i];
+      if (db <= -45) continue;
+      const accent = this.recentBurst[i] > db + 3;
+      if (accent) accents++;
+      if (db > limit) {
+        raised++;
+        if (accent) raisedAccents++;
+      }
+      this.sorted[n++] = db;
+    }
+    const varied = n >= 10 && accents >= 6 && raisedAccents >= 3;
+    if (raised < 12 && !varied) return false;
+    if (!varied) {
+      n = 0;
+      for (const db of this.recent) if (db > limit) this.sorted[n++] = db;
+    }
+    const levels = this.sorted.subarray(0, n);
+    levels.sort();
+    const low = levels[Math.floor((n - 1) * 0.2)];
+    const high = levels[Math.ceil((n - 1) * 0.8)];
+    // 持續強音，或比原本高很多且幾乎沒有起伏的長音，不能只因響了夠久就放開。
+    // 有明顯強弱變化的音樂，等回到較小聲的拍點才換基準。
+    const base = this.normDb ?? this.startDb;
+    // 只有重音變大、整段中位數沒有上升，就繼續沿用舊基準。
+    if (high <= limit || levels[Math.floor(n / 2)] <= base + 1) return false;
+    if (high > -15 && high > base + 6) {
+      if (low > -16 || high - low < 5 || level > -16) return false;
+      // 喇叭剛停時，尾音和恢復的旁白也會有強弱差。確認有分開的強拍才當成音樂。
+      let beats = 0, inBeat = false;
+      for (let i = 0; i < this.recent.length; i++) {
+        const db = this.recent[(this.recentI + i) % this.recent.length];
+        if (db >= high - 1.5 && !inBeat) { beats++; inBeat = true; }
+        else if (db < high - 4) inBeat = false;
+      }
+      if (beats < 3) return false;
+    }
+    if (high > -20 && high > base + 14 && high - low < 3) return false;
+
+    // 排除夾在對話裡的單次高峰，再用這段聲音重建兩種基準。
+    if (levels[9] > high + 3) return false; // 去掉極端值後仍需至少 10 筆
+    this.histN = 0;
+    for (let i = 0; i < this.recent.length; i++) {
+      const db = this.recent[i];
+      if (db <= (varied ? -45 : limit) || db > high + 3) continue;
+      this.hist[this.histN] = db;
+      this.burstHist[this.histN++] = this.recentBurst[i];
+    }
+    this.histI = this.histN;
+    this.recent.fill(-120);
+    this.fadeFrom = limit;
+    this.inLoud = false;
+    this.loudQuiet = 0;
+    return true;
   }
 
   kPower(x, ch) {
@@ -150,24 +235,44 @@ class EarGuardProcessor extends AudioWorkletProcessor {
     this.sP += this.aShort * (kp - this.sP);
     this.inMeterP += this.aMeter * (raw - this.inMeterP);
     const burstDb = DB(this.burstP), fDb = DB(this.fP), mDb = DB(this.mP), sDb = DB(this.sP);
-    // 開頭資料少時，幾筆喇叭聲就足以拉高第 90 百分位。先保留原基準，再慢慢適應長時間的變化。
+    this.rawBurstP += this.aBurst * (raw - this.rawBurstP);
+    const rawBurstDb = DB(this.rawBurstP);
+    // 只檢查最初 120 ms 的有效聲音。普通開場不套上限，強音退去也立即撤掉上限。
+    if (this.openSeconds < OPEN_WINDOW && Math.min(burstDb, rawBurstDb) > OPEN_TRIGGER) this.openHot = true;
+    if (burstDb < -13 || rawBurstDb < -14) this.openHot = false;
+    let opening = Infinity;
+    if (this.openHot) {
+      opening = OPEN_DB + Math.max(0, this.openSeconds - OPEN_HOLD) * OPEN_RELEASE;
+      if (opening >= 0) { this.openHot = false; opening = Infinity; }
+    }
+    if ((this.openSeconds < OPEN_WINDOW || this.openHot) && burstDb > -45) this.openSeconds += this.blockSec;
+    // 一般音量和可能的新段落分開記錄，避免把持續喇叭聲混入平常音量。
     this.binMax = Math.max(this.binMax, burstDb);
     if ((this.tick += this.blockSec) >= 0.1) {
       this.tick -= 0.1;
-      const loud = this.inLoud || (this.normDb !== null && mDb > -40 && mDb > this.normDb + S.allow);
-      if (!loud) this.slow = 0;
-      else this.slow++;
-      const learnLoud = this.slow > this.hist.length - this.histN && this.slow % 10 === 0;
+      const reference = this.normDb ?? this.startDb;
+      const limit = reference === null ? Infinity : Math.max(-40, reference + S.allow);
       // 排除停頓時仍在衰減的響度，避免把說話音量估得太低。
-      if (mDb > -45 && fDb > mDb - 3 && (!loud || learnLoud)) {
+      const active = mDb > -45 && fDb > mDb - 3;
+      const voiced = mDb > -45 && this.binMax > mDb + 3;
+      const changed = this.learnTransition(active || voiced ? mDb : -120, this.binMax, limit);
+      const earlySpike = this.normDb === null && this.startDb !== null && this.binMax > Math.max(EARLY_BURST_DB, this.startDb + 7);
+      // 第一聲就是喇叭時，別把它當成往後整支影片的平常音量。
+      const hotStart = this.openHot && this.startDb === null;
+      if (active && !hotStart && !earlySpike && !this.inLoud && (this.normDb === null || mDb <= limit)) {
         this.burstHist[this.histI] = this.binMax;
         this.hist[this.histI] = mDb; this.histI = (this.histI + 1) % 300;
         if (this.histN < 300) this.histN++;
+        // 相鄰兩格都變響才快速抬高暫估值。單次爆音即使落在分格邊界也不會抬高自己的門檻。
+        if (this.normDb === null) {
+          const confirmed = this.histN > 1 ? Math.min(this.binMax, this.burstHist[this.histN - 2]) : this.binMax;
+          this.startDb = Math.max(this.startDb ?? -36, confirmed + 4);
+        }
       }
       this.binMax = -120;
-      if (this.histN >= 10 && (this.normDb === null || ++this.sinceNorm >= 5)) {
+      if (this.histN >= 10 && (changed || this.normDb === null || ++this.sinceNorm >= 5)) {
         this.sinceNorm = 0;
-        const a = (this.sorted || (this.sorted = new Float32Array(300))).subarray(0, this.histN);
+        const a = this.sorted.subarray(0, this.histN);
         a.set(this.hist.subarray(0, this.histN));
         a.sort(); // Float32Array 依數值排序，不產生新陣列（音訊執行緒裡少做記憶體配置）
         this.normDb = a[Math.floor((this.histN - 1) * 0.9)];
@@ -176,7 +281,7 @@ class EarGuardProcessor extends AudioWorkletProcessor {
         this.normBurst = a[Math.floor((this.histN - 1) * 0.95)];
       }
     }
-    const longDb = this.normDb === null ? 99 : this.normDb; // 剛開始還不知道平常多大聲：只用最大音量保護
+    const longDb = this.normDb ?? this.startDb ?? 99;
 
     // ---- 自動平均音量 + 壓縮（無自動補償放大）----
     if (S.autoLevel) {
@@ -193,28 +298,34 @@ class EarGuardProcessor extends AudioWorkletProcessor {
     let event = null;
     if (S.protect) {
       const pre = this.autoDb + this.compDb;
-      const normal = longDb + this.autoDb;            // 平常播出的音量
+      // 頭幾個音節還不足以估計平常音量。普通重音只檢查使用者上限，保留明顯爆音的保護。
+      const earlyNormal = this.normDb === null && (burstDb < EARLY_BURST_DB || rawBurstDb < EARLY_BURST_DB - 1);
       // 5 / 25 ms 的短音也跟平常的重音比較。剛過門檻時逐步介入，最多壓到平常 + 5 dB。
-      const limit = longDb + S.allow;
-      const burstThreshold = Math.max(limit + 4, this.normBurst + 6);
-      const fastThreshold = Math.max(limit, this.normBurst + 2);
+      const limit = earlyNormal ? Infinity : longDb + S.allow;
+      const normalPeak = this.normBurst ?? longDb;
+      const burstThreshold = Math.max(limit + 4, normalPeak + 6);
+      const fastThreshold = Math.max(limit, normalPeak + 2);
       const burstCut = burstDb > -40 ? Math.min(burstDb - limit - 1, (burstDb - burstThreshold) * 3) : 0;
       const fastCut = fDb > -40 ? Math.min(fDb - limit - 1, (fDb - fastThreshold) * 2) : 0;
-      const enter = mDb > -40 && mDb > longDb + S.allow;
+      const enter = mDb > -40 && mDb > limit;
       if (enter) { this.inLoud = true; this.loudQuiet = 0; }
       else if (this.inLoud) {
-        if (mDb > longDb + S.allow - 3) this.loudQuiet = 0;
+        if (mDb > limit - 3) this.loudQuiet = 0;
         else if ((this.loudQuiet += this.blockSec) > 0.5) this.inLoud = false;
       }
       const predicted = mDb + pre;                     // 預測播出時的音量
       // 即使開頭還沒有平常音量，也讓短促爆音受到使用者上限的保護。
-      const capCut = Math.max(predicted, burstDb + pre - 1) - S.ceiling;
-      const allowed = Math.min(S.ceiling, normal + S.allow);
+      const ceiling = Math.min(S.ceiling < 0 ? S.ceiling : Infinity, opening);
+      const capCut = Math.max(predicted, burstDb + pre - 1) - ceiling;
+      const allowed = Math.min(ceiling, limit + this.autoDb);
       const backToNormal = burstDb + pre < allowed - 1;
       // 100 ms 的響度在爆音結束後還會偏高，別讓它繼續壓住後面的對話。
       const cut = Math.max(this.inLoud ? predicted - allowed : 0, fastCut, burstCut, capCut);
       const need = clamp(-Math.min(cut, burstDb + pre + 2 - allowed), S.mode === 'duck' ? -30 : -6, 0);
-      this.duckDb = Math.min(need, this.duckDb + (backToNormal ? 90 : 10) * this.blockSec);
+      // 在新段落平順恢復，不把正在播放的聲音突然放大。回到舊音量時則快速恢復。
+      if (this.fadeFrom !== null && (burstDb < this.fadeFrom || need <= this.duckDb)) this.fadeFrom = null;
+      const releaseRate = this.fadeFrom !== null ? 12 : backToNormal ? 90 : 10;
+      this.duckDb = Math.min(need, this.duckDb + releaseRate * this.blockSec);
       if (need < 0) {
         this.quietSince = 0;
         if (!this.inSpike && need <= -3) { // 只壓一點點的不算一次攔截

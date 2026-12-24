@@ -15,10 +15,10 @@
     "message": "🔔 Preview chime"
   },
   "hint": {
-    "message": "Turn down your speakers before previewing."
+    "message": "Choose a limit to preview. Turn down your speakers first."
   },
   "detail": {
-    "message": "Sudden spikes are reduced automatically. Some WebM streams also support a countdown."
+    "message": "EarGuard softens very loud openings and sudden spikes. Some WebM streams also support a countdown."
   },
   "line": {
     "message": "Orange line = limit"

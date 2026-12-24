@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36 · Opening audio and spike detection
+
+- Start with **No limit** on new installations. Preserve saved limits and enable the optional preview only for a numeric limit.
+- Check the first 120 ms of audible input for exceptionally loud starts. Re-arm on replay and source changes. Very short sounds can still pass through.
+- Adapt to speech and music after quiet introductions while continuing to reduce sudden and sustained spikes. Prepare the worklet during media loading.
+- Keep per-device history opt-in and support English and Traditional Chinese. Site access and permissions are unchanged from the public 0.33 release.
+
 ## 0.33 · First public release
 
 - Reduce short and sustained volume spikes with a 120 ms lookahead and add advance warnings for compatible buffered WebM streams.

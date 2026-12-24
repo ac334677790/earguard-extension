@@ -10,7 +10,7 @@
   // 另外固定保留「比這支影片平常大很多就壓」，小聲影片裡的大叫也會擋。其他舊版設定一律不用。
   const DEFAULTS = {
     enabled: true,
-    ceiling: -10,      // 最大音量 (dB，0.1 秒響度)；面板上的 50
+    ceiling: 0,        // 0 代表不設固定上限，仍保護突然大聲的段落
   };
   let S = { ...DEFAULTS };
   let settingsLoaded = false;
@@ -36,6 +36,10 @@
   function getCtx() {
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: 'playback' });
+      if (!ctx.audioWorklet) {
+        workletOk = false;
+        return ctx;
+      }
       ready = ctx.audioWorklet.addModule(chrome.runtime.getURL('worklet.js'))
         .catch((e) => { workletOk = false; console.warn('[EarGuard] 無法載入音訊處理器，這個網頁不處理：', e); });
     }
@@ -130,9 +134,17 @@
     for (const ch of chains.values()) if (ch) ch.node.port.postMessage({ type: 'settings', s });
   }
 
+  // 載入媒體時先準備處理器，不等第一聲播出才下載模組。
+  // 暫停中的媒體不接線，避免佔用網頁自己的 Web Audio 音源。
+  function prepare(el) {
+    if (!settingsLoaded || !siteOn() || !window.isSecureContext || !window.AudioWorkletNode || !canHook(el)) return;
+    if (!el.paused) hook(el);
+    else if (!ctx) getCtx();
+  }
+
   function scan() {
     if (!siteOn()) return;
-    document.querySelectorAll('video,audio').forEach((el) => { if (!el.paused) hook(el); });
+    document.querySelectorAll('video,audio').forEach(prepare);
   }
 
   function onSpike(ch, d) {
@@ -277,30 +289,35 @@
   const onMediaEvent = (e) => {
     if (e.target instanceof HTMLMediaElement) hook(e.target);
   };
+  const onMediaLoad = (e) => {
+    if (e.target instanceof HTMLMediaElement) prepare(e.target);
+  };
+  document.addEventListener('loadstart', onMediaLoad, true);
+  document.addEventListener('loadedmetadata', onMediaLoad, true);
   document.addEventListener('play', onMediaEvent, true);
   document.addEventListener('playing', onMediaEvent, true);
-  // 倒帶後可以再次提醒同一聲。播放器沿用同一元素換片時，也要清掉上一支的基準。
-  document.addEventListener('seeking', (e) => {
-    if (chains.get(e.target)) resetWarnings();
-  }, true);
-  document.addEventListener('emptied', (e) => {
+  // 重播和換片都重新啟動開場保護，普通跳轉只清倒數。
+  const onMediaReset = (e) => {
     const ch = chains.get(e.target);
     if (!ch) return;
     resetWarnings();
+    if (e.type === 'seeking' && e.target.currentTime > 0.1) return;
     ch.last = null;
     ch.node.port.postMessage({ type: 'reset' });
-  }, true);
+  };
+  document.addEventListener('seeking', onMediaReset, true);
+  document.addEventListener('emptied', onMediaReset, true);
 
   const onGesture = () => {
-    if (!pending.size) return;
-    if (ctx && ctx.state !== 'running') ctx.resume().then(flushPending).catch(() => {});
+    if (!siteOn() || !ctx || !workletOk) return;
+    if (ctx.state === 'suspended') ctx.resume().then(flushPending).catch(() => {});
     else flushPending();
   };
   window.addEventListener('pointerdown', onGesture, true);
   window.addEventListener('keydown', onGesture, true);
 
   chrome.storage.sync.get(DEFAULTS, (v) => {
-    S = { enabled: v.enabled !== false, ceiling: Number.isFinite(+v.ceiling) ? +v.ceiling : -10 };
+    S = { enabled: v.enabled !== false, ceiling: Number.isFinite(v.ceiling) ? v.ceiling : DEFAULTS.ceiling };
     settingsLoaded = true;
     updatePrefetch();
     applyAll();

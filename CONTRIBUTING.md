@@ -5,7 +5,7 @@ English and Traditional Chinese reports are welcome. Use a [bug report](https://
 ## Run locally
 
 1. Load `extension/` as an unpacked Chromium extension. After editing a script, reload the extension and refresh the media page.
-2. Run `node --test tests/worklet.test.js tests/history.test.js` with Node.js 20 or newer. The audio cases feed synthetic PCM to the actual worklet in 128-sample blocks. Assertions compare **the same audio samples** after compensating for the 120 ms delay.
+2. Run `node --test` with Node.js 20 or newer. The audio cases feed synthetic PCM to the actual worklet in 128-sample blocks. Assertions compare **the same audio samples** after compensating for the 120 ms delay.
 3. For browser integration, use Python 3.11+, FFmpeg with the libopus encoder on PATH, and a Chromium build supporting unpacked extensions. In an isolated Python environment run:
 
 ```sh

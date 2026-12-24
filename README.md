@@ -14,11 +14,11 @@
 
 ## Try it
 
-1. Download **EarGuard-v0.33.zip** from the [release](https://github.com/ac334677790/earguard-extension/releases/tag/v0.33). Extract it somewhere permanent. If you cloned this repository, use the `extension/` directory instead.
+1. Download **EarGuard-v0.36.zip** from the [release](https://github.com/ac334677790/earguard-extension/releases/tag/v0.36). Extract it somewhere permanent. If you cloned this repository, use the `extension/` directory instead.
 2. Open `chrome://extensions` or `edge://extensions`. Enable **Developer mode** and select **Load unpacked**. Choose the directory containing `manifest.json`.
-3. Reload a video tab and press play. Pin EarGuard to adjust the limit. Start with the default of **50**. Lower your speakers before using **Preview chime**.
+3. Reload a video tab and press play. Pin EarGuard to adjust the limit. The default is **No limit**. A previously saved limit is preserved. Choose a numeric limit to enable the preview. Lower your speakers before using **Preview chime**.
 
-The limit is a relative software scale. “No limit” leaves sudden-spike detection enabled. Use the top switch to bypass processing. Avoid running multiple copies at once.
+EarGuard checks the first 120 ms of audible material for exceptionally loud starts. It leaves ordinary openings alone and adapts to sustained changes in dialogue or music. Very brief opening spikes can pass through. The limit is a relative software scale. “No limit” leaves sudden-spike detection enabled. Use the top switch to bypass processing. Avoid running multiple copies at once.
 
 <br clear="right">
 
@@ -35,7 +35,7 @@ Supported pages include HTTPS and local test pages. Cross-origin media without C
 With Node.js 20+ and Python 3.11+, run from the repository root:
 
 ```sh
-node --test tests/worklet.test.js tests/history.test.js
+node --test
 python scripts/package.py
 ```
 

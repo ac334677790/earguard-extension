@@ -1,4 +1,4 @@
-# EarGuard 0.33 · Privacy and site access
+# EarGuard 0.36 · Privacy and site access
 
 EarGuard has no developer-operated data collection, advertising, telemetry or remote code. It does not request microphone access. It processes media already playing or buffered by the page. EarGuard does not save recordings or upload audio.
 

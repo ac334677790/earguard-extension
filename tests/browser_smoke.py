@@ -67,7 +67,7 @@ def main():
     with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
         ctx = pw.chromium.launch_persistent_context(
             profile, executable_path=os.environ.get("LOCAL_CHROMIUM") or pw.chromium.executable_path,
-            headless=True, args=["--lang=en-US", "--mute-audio", "--disable-background-networking",
+            headless=True, args=["--lang=" + os.environ.get("EARGUARD_LANG", "en-US"), "--mute-audio", "--disable-background-networking",
                                  f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
         try:
             errors = []
@@ -78,6 +78,9 @@ def main():
             popup.goto(worker.url.rsplit("/", 1)[0] + "/popup.html")
             popup.wait_for_function("typeof refreshHistory === 'function' && document.querySelector('#logSum').textContent === t('noHistory')")
             assert not popup.locator("#history").is_checked()
+            popup.wait_for_function("document.querySelector('#cap').value === '70'")
+            assert popup.locator("#play").is_disabled()
+            assert popup.locator("#capVal").inner_text() == popup.evaluate("t('unlimited')")
             if os.environ.get("EARGUARD_SCREENSHOT"):
                 popup.wait_for_function("document.querySelector('#status').textContent !== '讀取中…'")
                 popup.locator("body").screenshot(path=os.environ["EARGUARD_SCREENSHOT"], animations="disabled")
